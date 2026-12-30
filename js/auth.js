@@ -143,7 +143,15 @@ window.duitkuGetIdToken = async () => {
   async function loadUserProfile(firebaseUser) {
   const email = firebaseUser.email.toLowerCase();
   const profileRef = doc(db, "users", email);
-  const profileSnap = await getDoc(profileRef);
+
+console.log("[REGISTER] Memeriksa profil:", email);
+
+const profileSnap = await getDoc(profileRef);
+
+console.log(
+  "[REGISTER] Pemeriksaan profil berhasil. Ada profil:",
+  profileSnap.exists()
+);
 
   if (!profileSnap.exists()) {
     throw new Error(
@@ -223,14 +231,18 @@ window.duitkuGetIdToken = async () => {
     const profileSnap = await getDoc(profileRef);
 
     if (!profileSnap.exists()) {
-      await setDoc(profileRef, {
-        name,
-        email,
-        role: "viewer",
-        status: "pending",
-        emailVerified: false,
-        createdAt: serverTimestamp()
-      });
+      console.log("[REGISTER] Mulai membuat profil Firestore.");
+
+await setDoc(profileRef, {
+  name,
+  email,
+  role: "viewer",
+  status: "pending",
+  emailVerified: false,
+  createdAt: serverTimestamp()
+});
+
+console.log("[REGISTER] Profil berhasil dibuat.");
     }
 
     message("Mengirim email verifikasi...");
