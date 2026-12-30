@@ -249,14 +249,17 @@ console.log("[REGISTER] Profil berhasil dibuat.");
 
     await sendEmailVerification(credential.user);
 
-    await signOut(auth);
+// Tetap abaikan perubahan auth selama proses registrasi.
+registering = true;
 
-    registering = false;
-    showLogin();
+await signOut(auth);
 
-    message(
-      "Akun berhasil dibuat. Silakan buka email untuk melakukan verifikasi sebelum login."
-    );
+showLogin();
+registering = false;
+
+message(
+  "Akun berhasil dibuat. Silakan buka email untuk melakukan verifikasi sebelum login."
+);
 
   } catch (error) {
     if (auth.currentUser) {
