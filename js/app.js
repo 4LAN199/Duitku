@@ -60,15 +60,7 @@ let roomLoading = false;
 let savingsPlans = [];
 let savingsHistory = [];
 
-const storageKey = () => `duitku-v2-transactions-${activeSpace}`;
-const savingsPlansKey = () => `duitku-v2-savings-plans-${activeSpace}`;
-const savingsHistoryKey = () => `duitku-v2-savings-history-${activeSpace}`;
-
 let completedSavings = [];
-
-const completedSavingsKey = () =>
-  `duitku-v2-savings-completed-${activeSpace}`;
-
 
 async function loadSavings(roomId) {
   try {
@@ -161,8 +153,6 @@ $('resetSpaceData').addEventListener('click', openResetSpaceModal);
 
 $('closeResetSpace').addEventListener('click', closeResetSpaceModal);
 $('cancelResetSpace').addEventListener('click', closeResetSpaceModal);
-
-$('confirmResetSpace').addEventListener('click', resetActiveSpace);
 
 $('resetSpaceModal').addEventListener('click', e => {
   if (e.target === $('resetSpaceModal')) {
