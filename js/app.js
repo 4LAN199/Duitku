@@ -495,7 +495,11 @@ function setSpace(roomId) {
   }
 
   activeRoom = room;
-  const canTransact = room.role !== "viewer";
+  const canTransact = [
+  "admin",
+  "developer",
+  "editor"
+].includes(room.role);
 
   $("newTransaction").hidden = !canTransact;
 
@@ -1004,9 +1008,9 @@ async function refreshSavings() {
 async function sendSavingsAction(payload) {
   const role = activeRoom?.role;
 
-  if (role === 'viewer') {
-    throw new Error('Akun Viewer hanya dapat melihat tabungan.');
-  }
+  if (!["admin", "developer", "editor"].includes(role)) {
+  throw new Error("Role akun tidak memiliki izin mengelola tabungan.");
+}
 
   if (role === 'editor') {
     await DuitkuAPI.submitActionRequest({
@@ -1019,6 +1023,10 @@ async function sendSavingsAction(payload) {
     await loadPendingRequests(activeSpace);
     return;
   }
+
+  if (!["admin", "developer"].includes(role)) {
+  throw new Error("Aksi tabungan langsung hanya untuk Admin dan Developer.");
+}
 
   const roomId = activeSpace;
 
@@ -1513,6 +1521,11 @@ function openModal(type = "income", transactionId = null) {
     toast("Pilih ruang terlebih dahulu.");
     return;
   }
+
+  if (!["admin", "developer", "editor"].includes(activeRoom.role)) {
+  toast("Role akun tidak memiliki izin transaksi.");
+  return;
+}
 
   if (activeRoom.role === "viewer") {
     toast("Akun Viewer hanya dapat melihat transaksi.");
