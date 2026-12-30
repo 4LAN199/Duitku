@@ -6,13 +6,17 @@ import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
-  updateProfile
+  updateProfile,
+  sendEmailVerification,
+  reload
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+
 import {
   getFirestore,
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
@@ -137,32 +141,38 @@ window.duitkuGetIdToken = async () => {
   }
 
   async function loadUserProfile(firebaseUser) {
-    const email = firebaseUser.email.toLowerCase();
-    const profileRef = doc(db, "users", email);
-    const profileSnap = await getDoc(profileRef);
+  const email = firebaseUser.email.toLowerCase();
+  const profileRef = doc(db, "users", email);
+  const profileSnap = await getDoc(profileRef);
 
-    if (!profileSnap.exists()) {
-      throw new Error(
-        "Profil akun belum ditemukan di Firestore. Hubungi pengelola Duitku."
-      );
-    }
-
-    const profile = profileSnap.data();
-
-    // Email Developer ditetapkan dari konfigurasi aplikasi.
-    // Role Firestore belum diubah pada tahap ini.
-    const role = email === DEVELOPER_EMAIL
-      ? "developer"
-      : (profile.role || "viewer");
-
-    return {
-      uid: firebaseUser.uid,
-      name: profile.name || firebaseUser.displayName || email,
-      email,
-      role,
-      status: profile.status || "active"
-    };
+  if (!profileSnap.exists()) {
+    throw new Error(
+      "Profil akun belum ditemukan di Firestore. Hubungi pengelola Duitku."
+    );
   }
+
+  const profile = profileSnap.data();
+
+  if (!firebaseUser.emailVerified) {
+    throw new Error("Email belum diverifikasi.");
+  }
+
+  if (profile.status !== "active") {
+    throw new Error("Akun belum aktif.");
+  }
+
+  const role = email === DEVELOPER_EMAIL
+    ? "developer"
+    : (profile.role || "viewer");
+
+  return {
+    uid: firebaseUser.uid,
+    name: profile.name || firebaseUser.displayName || email,
+    email,
+    role,
+    status: profile.status
+  };
+}
 
   document.addEventListener("DOMContentLoaded", () => {
     $("loginTab").addEventListener("click", () => tab("login"));
@@ -177,60 +187,79 @@ window.duitkuGetIdToken = async () => {
     });
 
     $("registerForm").addEventListener("submit", async e => {
-      e.preventDefault();
+  e.preventDefault();
 
-      const name = $("registerName").value.trim();
-      const email = $("registerEmail").value.trim().toLowerCase();
-      const password = $("registerPassword").value;
-      const confirm = $("registerConfirm").value;
+  const name = $("registerName").value.trim();
+  const email = $("registerEmail").value.trim().toLowerCase();
+  const password = $("registerPassword").value;
+  const confirm = $("registerConfirm").value;
 
-      if (password.length < 8) {
-        message("Kata sandi minimal 8 karakter.", true);
-        return;
-      }
+  if (password.length < 8) {
+    message("Kata sandi minimal 8 karakter.", true);
+    return;
+  }
 
-      if (password !== confirm) {
-        message("Konfirmasi kata sandi tidak cocok.", true);
-        return;
-      }
-      registering = true;
+  if (password !== confirm) {
+    message("Konfirmasi kata sandi tidak cocok.", true);
+    return;
+  }
 
-      try {
-        message("Membuat akun Firebase...");
+  registering = true;
 
-        const credential = await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
+  try {
+    message("Membuat akun Firebase...");
 
-        await updateProfile(credential.user, {
-          displayName: name
-        });
+    const credential = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
 
-        const profileRef = doc(db, "users", email);
-        const profileSnap = await getDoc(profileRef);
-
-        // Jangan menimpa profil lama jika dokumen sudah tersedia.
-        if (!profileSnap.exists()) {
-          await setDoc(profileRef, {
-            name,
-            email,
-            role: "viewer",
-            status: "active",
-            emailVerified: credential.user.emailVerified,
-            createdAt: serverTimestamp()
-          });
-        }
-        const user = await loadUserProfile(credential.user);
-        registering = false;
-        showApp(user);
-
-        message("Akun berhasil dibuat.");
-      } catch (error) {
-        message(friendlyError(error), true);
-      }
+    await updateProfile(credential.user, {
+      displayName: name
     });
+
+    const profileRef = doc(db, "users", email);
+    const profileSnap = await getDoc(profileRef);
+
+    if (!profileSnap.exists()) {
+      await setDoc(profileRef, {
+        name,
+        email,
+        role: "viewer",
+        status: "pending",
+        emailVerified: false,
+        createdAt: serverTimestamp()
+      });
+    }
+
+    message("Mengirim email verifikasi...");
+
+    await sendEmailVerification(credential.user);
+
+    await signOut(auth);
+
+    registering = false;
+    showLogin();
+
+    message(
+      "Akun berhasil dibuat. Silakan buka email untuk melakukan verifikasi sebelum login."
+    );
+
+  } catch (error) {
+    if (auth.currentUser) {
+      try {
+        await signOut(auth);
+      } catch (signOutError) {
+        console.error("Gagal membersihkan sesi:", signOutError);
+      }
+    }
+
+    registering = false;
+    showLogin();
+    message(friendlyError(error), true);
+  }
+});
 
     $("loginForm").addEventListener("submit", async e => {
       e.preventDefault();
@@ -315,15 +344,59 @@ window.duitkuGetIdToken = async () => {
     return;
   }
 
-      try {
-        message("Memuat profil akun...");
-        const user = await loadUserProfile(firebaseUser);
-        showApp(user);
-      } catch (error) {
-        await signOut(auth);
-        showLogin();
-        message(friendlyError(error), true);
-      }
-    });
+  try {
+    message("Memeriksa verifikasi email...");
+
+    // Memuat ulang status verifikasi terbaru dari Firebase.
+    await reload(firebaseUser);
+
+    // Memperbarui token agar klaim email_verified ikut diperbarui.
+    await firebaseUser.getIdToken(true);
+
+    if (!firebaseUser.emailVerified) {
+      await signOut(auth);
+      showLogin();
+
+      message(
+        "Email belum diverifikasi. Silakan buka email verifikasi terlebih dahulu.",
+        true
+      );
+      return;
+    }
+
+    const email = firebaseUser.email.toLowerCase();
+    const profileRef = doc(db, "users", email);
+    const profileSnap = await getDoc(profileRef);
+
+    if (!profileSnap.exists()) {
+      throw new Error("Profil akun tidak ditemukan.");
+    }
+
+    const profile = profileSnap.data();
+
+    // Aktivasi mandiri hanya setelah Firebase menyatakan email terverifikasi.
+    if (profile.status === "pending") {
+      await updateDoc(profileRef, {
+        status: "active",
+        emailVerified: true
+      });
+    } else if (
+      profile.status !== "active" ||
+      profile.emailVerified !== true
+    ) {
+      throw new Error("Status akun tidak valid atau belum aktif.");
+    }
+
+    const user = await loadUserProfile(firebaseUser);
+    showApp(user);
+
+  } catch (error) {
+    console.error("Autentikasi gagal:", error);
+
+    await signOut(auth);
+    showLogin();
+    message(friendlyError(error), true);
+  }
+});
   });
 })();
