@@ -1648,8 +1648,21 @@ $("transactionForm").addEventListener("submit", async e => {
       closeModal();
       toast("Transaksi berhasil diperbarui.");
 
-    } else if (role === "editor") {
-      const request = await DuitkuAPI.submitTransactionRequest(payload);
+    
+} else if (role === "editor") {
+  await DuitkuAPI.submitActionRequest({
+    roomId: activeRoom.roomId,
+    jenisAksi: "transaksi",
+    jenis,
+    nominal,
+    kategori,
+    keterangan
+  });
+
+  closeModal();
+  toast("Pengajuan berhasil dikirim dan menunggu persetujuan.");
+}
+
 
       closeModal();
       toast(`Pengajuan berhasil dikirim. ID: ${request.requestId}`);
