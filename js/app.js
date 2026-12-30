@@ -114,8 +114,6 @@ function totalSavings() {
     0
   );
 }
-  function load(){try{transactions=JSON.parse(localStorage.getItem(storageKey())||'[]')}catch{transactions=[]}}
-  function save(){try{localStorage.setItem(storageKey(),JSON.stringify(transactions))}catch{toast('Penyimpanan browser penuh atau tidak tersedia.')}}
   
   // RESET SELURUH DATA PADA RUANG AKTIF
 
@@ -129,42 +127,6 @@ function openResetSpaceModal() {
   );
 }
 
-function resetActiveSpace() {
-  // Hapus data hanya untuk ruang yang sedang aktif.
-  localStorage.removeItem(storageKey());
-  localStorage.removeItem(savingsPlansKey());
-  localStorage.removeItem(savingsHistoryKey());
-  localStorage.removeItem(completedSavingsKey());
-
-  // Kosongkan data di memori.
-  transactions = [];
-  savingsPlans = [];
-  savingsHistory = [];
-  completedSavings = [];
-
-  // Perbarui seluruh tampilan.
-  renderAll();
-
-  closeResetSpaceModal();
-  toast(`${labels[activeSpace]} berhasil direset.`);
-}
-
-$('resetSpaceData').addEventListener('click', openResetSpaceModal);
-
-$('closeResetSpace').addEventListener('click', closeResetSpaceModal);
-$('cancelResetSpace').addEventListener('click', closeResetSpaceModal);
-
-$('resetSpaceModal').addEventListener('click', e => {
-  if (e.target === $('resetSpaceModal')) {
-    closeResetSpaceModal();
-  }
-});
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('resetSpaceModal').hidden) {
-    closeResetSpaceModal();
-  }
-});
 // FEEDBACK PENGGUNA
 function closeFeedbackModal() {
   $('feedbackModal').hidden = true;
@@ -820,7 +782,7 @@ function renderSavings() {
         </div>
         <p>Progress ${progress.toFixed(1)}%</p>
 <div class="savings-card-actions">
-  ${activeRoom?.role !== 'viewer' ? `
+  ${["admin", "developer", "editor"].includes(activeRoom?.role) ? `
     <button class="primary" data-savings-action="deposit" data-id="${plan.id}">Setor</button>
     <button class="secondary" data-savings-action="withdraw" data-id="${plan.id}">Tarik</button>
     <button class="secondary" data-savings-action="edit" data-id="${plan.id}">Edit</button>
@@ -1081,7 +1043,10 @@ async function sendSavingsAction(payload) {
 }
 
 function createSavingsPlan() {
-  if (activeRoom?.role === 'viewer') return;
+  if (!["admin", "developer", "editor"].includes(activeRoom?.role)) {
+  toast("Role akun tidak memiliki izin mengelola tabungan.");
+  return;
+}
 
   openSavingsDialog({
     title: 'Buat Rencana Tabungan',
