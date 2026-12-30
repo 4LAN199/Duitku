@@ -1639,16 +1639,16 @@ $("transactionForm").addEventListener("submit", async e => {
       keterangan
     };
 
-    if (editingId) {
-      await DuitkuAPI.updateTransaction({
-        ...payload,
-        transactionId: editingId
-      });
-
-      closeModal();
-      toast("Transaksi berhasil diperbarui.");
-
     
+if (editingId) {
+  await DuitkuAPI.updateTransaction({
+    ...payload,
+    transactionId: editingId
+  });
+
+  closeModal();
+  toast("Transaksi berhasil diperbarui.");
+
 } else if (role === "editor") {
   await DuitkuAPI.submitActionRequest({
     roomId: activeRoom.roomId,
@@ -1661,26 +1661,21 @@ $("transactionForm").addEventListener("submit", async e => {
 
   closeModal();
   toast("Pengajuan berhasil dikirim dan menunggu persetujuan.");
+
+} else if (role === "admin" || role === "developer") {
+  payload.requestId =
+    typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `req_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+  await DuitkuAPI.createTransaction(payload);
+
+  closeModal();
+  toast("Transaksi berhasil disimpan.");
+
+} else {
+  throw new Error("Role akun tidak memiliki izin transaksi.");
 }
-
-
-      closeModal();
-      toast(`Pengajuan berhasil dikirim. ID: ${request.requestId}`);
-
-    } else if (role === "admin" || role === "developer") {
-      payload.requestId =
-        typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `req_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-
-      await DuitkuAPI.createTransaction(payload);
-
-      closeModal();
-      toast("Transaksi berhasil disimpan.");
-
-    } else {
-      throw new Error("Role akun tidak memiliki izin transaksi.");
-    }
 
     await loadRoomData(activeRoom.roomId);
 
