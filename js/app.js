@@ -1085,7 +1085,10 @@ function createSavingsPlan() {
 }
 
 function handleSavingsAction(action, id) {
-  if (activeRoom?.role === 'viewer') return;
+  if (!["admin", "developer", "editor"].includes(activeRoom?.role)) {
+    toast("Role akun tidak memiliki izin mengelola tabungan.");
+    return;
+  }
 
   const plan = savingsPlans.find(item => item.id === id);
   if (!plan) return;
